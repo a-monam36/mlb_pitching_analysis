@@ -272,6 +272,19 @@ plt.suptitle("Toronto Blue Jays Pitch Selection Probabilities (%) by Count & Sta
 plt.tight_layout()
 plt.show()
 
+tor_seq = tor_pitchers_clean.sort_values(['game_pk', 'at_bat_number', 'pitch_number']).copy()
+tor_seq['prev_pitch_type'] = tor_seq.groupby(['game_pk', 'at_bat_number'])['pitch_type'].shift(1)
+trans_matrix = pd.crosstab(tor_seq['prev_pitch_type'], tor_seq['pitch_type'], normalize='index') * 100
+
+plt.figure(figsize=(10, 7))
+sns.heatmap(trans_matrix, annot=True, fmt=".1f", cmap="Blues")
+plt.title("Q2: Pitch-to-Pitch Transition Matrix P(Current | Previous) %", fontsize=14, fontweight='bold')
+plt.xlabel("Current Pitch Type")
+plt.ylabel("Previous Pitch Type")
+plt.tight_layout()
+plt.show()
+
+
 """
 **QUESTION 3: Pitch Predictability and Outcomes**
 
@@ -605,6 +618,20 @@ print(f'r = {sum_products:.8f} / {denominator:.8f}')
 print(f'r = {manual_r:.10f}')
 print(f'Pandas correlation check = {x.corr(y):.10f}')
 assert np.isclose(manual_r, x.corr(y))
+
+# Q3 Sensitivity Check: Pitchers with at least 100 pitches (n = 11)
+MIN_PITCHES = 100
+q3_w = whiff_table[whiff_table['total_pitches'] >= MIN_PITCHES].dropna(subset=['predictability_pct', 'whiff_rate_pct'])
+q3_ev = contact_table[contact_table['total_pitches'] >= MIN_PITCHES].dropna(subset=['predictability_pct', 'average_exit_velocity_mph'])
+removed_pitchers = whiff_table.loc[whiff_table['total_pitches'] < MIN_PITCHES, 'player_name'].tolist()
+
+r_w_100 = q3_w['predictability_pct'].corr(q3_w['whiff_rate_pct'])
+r_ev_100 = q3_ev['predictability_pct'].corr(q3_ev['average_exit_velocity_mph'])
+
+print(f"Minimum {MIN_PITCHES} pitches (n = {len(q3_w)}):")
+print(f"  Removed pitchers        = {', '.join(removed_pitchers)}")
+print(f"  Whiff Rate Pearson r    = {r_w_100:.4f}")
+print(f"  Exit Velocity Pearson r = {r_ev_100:.4f}")
 
 """```markdown
 ## Implementation: Pitch-Level Trait & Location Analysis (Whiff Optimization)

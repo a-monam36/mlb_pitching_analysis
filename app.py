@@ -102,6 +102,8 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+MIN_PITCHES = 100
+
 # ---------------------------------------------------------
 # Data Loading & Preprocessing (Matches Team Notebooks)
 # ---------------------------------------------------------
@@ -229,7 +231,7 @@ st.markdown("""
 <div class="header-banner">
     <span class="header-badge">MATH 1130 | Group A</span>
     <h1 class="header-title">Toronto Blue Jays 2025 Postseason Pitching Analytics</h1>
-    <p class="header-subtitle">Analyzing pitch predictability across counts and sequences, whether predictability hurts outcomes, and which pitch traits and locations drive whiffs.</p>
+    <p class="header-subtitle">How predictable were Blue Jays pitchers during the 2025 postseason, and was that predictability associated with their pitching effectiveness?</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -308,12 +310,12 @@ with tab_overview:
     with col_o1:
         st.markdown("""
         <div class="insight-box">
-            <b>Core Research Question:</b><br>
-            How predictable were Toronto Blue Jays pitchers in the 2025 postseason, does overall predictability 
-            hurt whiff rates or contact quality, and what pitch-level traits and locations actually drive swings and misses?
+            <b>Research Question:</b><br>
+            How predictable were Blue Jays pitchers during the 2025 postseason, and was that predictability 
+            associated with their pitching effectiveness?
             <br><br>
             <b>Data Summary:</b> 2,788 pitches thrown by 15 Toronto Blue Jays pitchers in the 2025 MLB Postseason 
-            (0 duplicate pitch IDs; 3 balls in play missing exit velocity).
+            (0 duplicate pitch IDs; 0 missing descriptions; 3 balls in play missing exit velocity).
         </div>
         """, unsafe_allow_html=True)
 
@@ -321,11 +323,11 @@ with tab_overview:
         st.markdown("""
         <div class="recommendation-box">
             <b>Main Conclusions:</b><br>
-            • <b>High Situational & Sequential Predictability:</b> Pitchers heavily favor fastballs when behind in the count, 
-            splitters/sliders when ahead, and repeat the exact same pitch type over 40–52% of the time.<br>
-            • <b>Aggregate Predictability ≠ Worse Outcomes:</b> Once 4 low-volume relievers (≤100 pitches) are removed, 
-            overall predictability shows near-zero correlation with whiff rate (<b>r = -0.15</b>) and exit velocity (<b>r = -0.19</b>).<br>
-            • <b>Execution Drives Whiffs:</b> Elevating high-velocity fastballs (3.0–4.0 ft) and burying offspeed pitches 
+            &bull; <b>High Situational &amp; Sequential Predictability:</b> Pitchers heavily favor fastballs when behind in the count, 
+            splitters/sliders when ahead, and repeat the exact same pitch type 40–52% of the time.<br>
+            &bull; <b>Aggregate Predictability &ne; Worse Outcomes:</b> For the 11 pitchers with at least 100 pitches, 
+            overall predictability shows only a weak correlation with whiff rate (<b>r = -0.15</b>) and exit velocity (<b>r = -0.19</b>).<br>
+            &bull; <b>Execution Drives Whiffs:</b> Elevating high-velocity fastballs (3.0–4.0 ft) and burying offspeed pitches 
             below the zone (&lt;1.5 ft) generate the most swings and misses.
         </div>
         """, unsafe_allow_html=True)
@@ -346,7 +348,6 @@ with tab_overview:
         st.plotly_chart(fig_donut, use_container_width=True)
 
     with col_a2:
-        # Team Whiff% by Pitch Type (Matches Q3 A6 Bar Chart)
         whiff_by_type = tor.groupby('pitch_type').agg(
             pitches=('pitch_type', 'count'),
             swings=('is_swing', 'sum'),
@@ -378,6 +379,31 @@ with tab_overview:
         fig_team_whiff.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
         fig_team_whiff.update_layout(yaxis_range=[0, max(60, whiff_by_type['whiff_pct'].max() + 10)], plot_bgcolor='white')
         st.plotly_chart(fig_team_whiff, use_container_width=True)
+
+    st.markdown("#### Pitch Mix (%) by Batter Handedness (LHB vs. RHB)")
+    stance_mix = pd.crosstab(tor['stand'], tor['pitch_type'], normalize='index') * 100
+    st.dataframe(stance_mix.round(1), use_container_width=True)
+
+    with st.expander("📖 Pitch Types & Baseball Glossary (Matches Report Section 2)"):
+        glossary_pitches = pd.DataFrame([
+            ("FF", "Four-seam fastball", "A fast pitch that follows a relatively straight path and drops less than most other pitches."),
+            ("SL", "Slider", "A pitch that curves sharply sideways and can also dip as it approaches the batter."),
+            ("FS", "Splitter (split-finger fastball)", "Looks like a fastball at first, then drops sharply near the batter."),
+            ("FC", "Cutter (cut fastball)", "A fastball that makes a small, late sideways move toward the pitcher's glove side."),
+            ("KC", "Knuckle-curve", "A curveball thrown with a different finger grip; drops and curves sideways."),
+            ("SI", "Sinker", "A fastball that dips and moves toward the side of the pitcher's throwing arm."),
+            ("CU", "Curveball", "A slower pitch with a pronounced downward curve."),
+            ("ST", "Sweeper", "A type of slider that travels farther sideways than a typical slider."),
+            ("CH", "Changeup", "Arm motion looks like a fastball delivery, but the ball arrives more slowly so batters swing early.")
+        ], columns=["Code", "Full Pitch Name", "What the Batter Sees"])
+        st.dataframe(glossary_pitches, use_container_width=True, hide_index=True)
+
+        glossary_terms = pd.DataFrame([
+            ("Count", "The number of balls and strikes before the pitch (e.g., 3-0 means 3 balls, 0 strikes)."),
+            ("Whiff Rate", "Percentage of swings that missed (non-swings are excluded from the denominator)."),
+            ("Exit Velocity", "Speed of the baseball off the bat after it is hit into play, measured in mph.")
+        ], columns=["Term", "Definition"])
+        st.dataframe(glossary_terms, use_container_width=True, hide_index=True)
 
 # =========================================================
 # TAB 2: PREDICTABILITY & SEQUENCING (Q1 & Q2)
@@ -442,8 +468,9 @@ with tab_pred:
 
     st.markdown("""
     <div class="insight-box">
-        <b>Q1 Takeaway:</b> When <b>behind in the count</b> (2-0, 2-1, 3-1), Blue Jays pitchers heavily spike their 
-        Four-Seam Fastball (FF) usage to throw a strike. When <b>ahead</b> (0-1, 0-2, 1-2), they pivot sharply to 
+        <b>Q1 Takeaway (3-0 Excluded):</b> When <b>behind in the count</b> (2-0, 2-1, 3-1), Blue Jays pitchers heavily spike their 
+        Four-Seam Fastball (FF) usage to throw a strike—weighted averages of <b>43.8% vs. LHB</b> (+16.9 pts over Ahead) 
+        and <b>36.9% vs. RHB</b> (+13.8 pts over Ahead). When <b>ahead</b> (0-1, 0-2, 1-2), they pivot sharply to 
         offspeed chase pitches—<b>Splitters (FS)</b> against LHB and <b>Sliders (SL)</b> against RHB.
     </div>
     """, unsafe_allow_html=True)
@@ -504,7 +531,7 @@ with tab_outcomes:
         "Pitcher Sample Scope (Sensitivity Check):",
         [
             "All 15 Pitchers (Unfiltered)",
-            "Qualified 11 Pitchers (>100 Pitches — Removes Little, Rodríguez, Nance, Bruihl)"
+            f"Minimum {MIN_PITCHES} Pitches (n = 11 — Removes Little, Rodríguez, Nance, Bruihl)"
         ],
         horizontal=True
     )
@@ -540,8 +567,8 @@ with tab_outcomes:
     full_q3['balls_in_play'] = full_q3['balls_in_play'].fillna(0).astype(int)
     full_q3['measured_bip'] = full_q3['measured_bip'].fillna(0).astype(int)
 
-    if sample_mode.startswith("Qualified"):
-        q3_df = full_q3[full_q3['total_pitches'] > 100].copy()
+    if sample_mode.startswith("Minimum"):
+        q3_df = full_q3[full_q3['total_pitches'] >= MIN_PITCHES].copy()
     else:
         q3_df = full_q3.copy()
 
@@ -632,21 +659,29 @@ with tab_outcomes:
     st.markdown("""
     <div class="insight-box">
         <b>Key Sensitivity Finding:</b> Across all 15 pitchers, overall predictability shows a moderate negative 
-        association with whiff rate (<b>r = -0.4512</b>) and exit velocity (<b>r = -0.4651</b>). However, removing 4 low-volume 
-        relievers (≤100 pitches: Little, Rodríguez, Nance, Bruihl) causes both correlations to collapse near zero 
-        (<b>r = -0.1475</b> and <b>r = -0.1879</b>). Aggregate pitch % hides which specific pitch generates whiffs vs. hard contact.
+        correlation with whiff rate (<b>r = -0.45</b>) and average exit velocity (<b>r = -0.47</b>). However, when filtering 
+        to pitchers with at least 100 pitches (n = 11, removing Little, Rodríguez, Nance, and Bruihl), both correlations drop 
+        to weak levels (<b>r = -0.15</b> for whiff rate and <b>r = -0.19</b> for exit velocity). Relying on a primary pitch 
+        does not by itself reduce whiffs or cause harder contact.
     </div>
     """, unsafe_allow_html=True)
 
-    # Expanders for Jonathan's Proof Table, Brendon Little Case Study, and Throwing Hand Breakdown
     with st.expander("📐 View Pearson Correlation Working Table (Current Sample)"):
-        x = valid_w['predictability_pct']
-        y = valid_w['whiff_rate_pct']
+        metric_choice = st.radio("Select Outcome:", ["Whiff Rate (%)", "Avg Exit Velocity (mph)"], horizontal=True)
+        if metric_choice == "Whiff Rate (%)":
+            x = valid_w['predictability_pct']
+            y = valid_w['whiff_rate_pct']
+            df_ref = valid_w
+        else:
+            x = valid_ev['predictability_pct']
+            y = valid_ev['avg_exit_velo']
+            df_ref = valid_ev
+
         calc_df = pd.DataFrame({
-            'Pitcher': valid_w['player_name'],
-            'Pitches': valid_w['total_pitches'],
+            'Pitcher': df_ref['player_name'],
+            'Pitches': df_ref['total_pitches'],
             'Predictability (x)': x,
-            'Whiff Rate (y)': y,
+            metric_choice + ' (y)': y,
             'x - x̄': x - x.mean(),
             'y - ȳ': y - y.mean(),
             '(x - x̄)(y - ȳ)': (x - x.mean()) * (y - y.mean())
@@ -689,7 +724,7 @@ with tab_outcomes:
 # TAB 4: PITCH TRAITS, LOCATION & INDIVIDUAL SCOUTING
 # =========================================================
 with tab_traits:
-    st.subheader("Pitch-Level Traits & Strike Zone Whiff Optimization")
+    st.subheader("Pitch-Level Execution: Velocity & Strike Zone Location")
 
     swings_subset = tor[tor['is_swing'] & tor['plate_x'].notna() & tor['plate_z'].notna()].copy()
     swings_subset['Result'] = np.where(swings_subset['is_whiff'], 'Whiff (Miss)', 'Contact (Foul/In-Play)')
@@ -734,9 +769,9 @@ with tab_traits:
     st.markdown("""
     <div class="insight-box">
         <b>Pitcher Execution Takeaways:</b><br>
-        • <b>Elevate the Fastball:</b> Whiffs cluster at the top of and above the strike zone (3.0–4.0 ft) when velocity reaches 93–98 mph.<br>
-        • <b>Bury the Offspeed:</b> Offspeed pitches (80–88 mph) generate chase whiffs below the zone (&lt;1.5 ft), but turn into contact when left up in the zone.<br>
-        • <b>Velocity vs. Movement:</b> Extra speed directly boosts whiffs on <b>4-Seam Fastballs &amp; Splitters</b>, whereas <b>Sliders &amp; Sweepers</b> overlap heavily in speed—meaning location and movement matter more than raw velocity.
+        &bull; <b>Elevate the Fastball:</b> Whiffs cluster at the top of and above the strike zone (3.0–4.0 ft) when velocity reaches 93–98 mph.<br>
+        &bull; <b>Bury the Offspeed:</b> Offspeed pitches (80–88 mph) generate chase whiffs below the zone (&lt;1.5 ft), but turn into contact when left up in the zone.<br>
+        &bull; <b>Velocity vs. Movement:</b> Extra speed directly boosts whiffs on <b>4-Seam Fastballs &amp; Splitters</b>, whereas <b>Sliders &amp; Sweepers</b> overlap heavily in speed—meaning location and movement matter more than raw velocity.
     </div>
     """, unsafe_allow_html=True)
 
@@ -752,7 +787,7 @@ with tab_traits:
             y='release_speed',
             color='Result',
             color_discrete_map={'Whiff (Miss)': '#E8291C', 'Contact (Foul/In-Play)': '#134A8E'},
-            title='<b>Does Extra Velocity Help Each Pitch Type? (Whiff vs. Contact Speed Distribution)</b>',
+            title='<b>Does Extra Velocity Help Each Pitch Type? (Min 15 Swings: Whiff vs. Contact)</b>',
             labels={'pitch_name': 'Pitch Type', 'release_speed': 'Pitch Speed (mph)'}
         )
         fig_box.update_layout(plot_bgcolor='white')
@@ -762,7 +797,7 @@ with tab_traits:
     st.subheader("📋 Individual Pitcher Arsenal & Recommendations")
 
     selected_p = st.selectbox(
-        "Inspect Individual Pitcher Arsenal (B6 Pitch-Level Breakdown):",
+        "Inspect Individual Pitcher Arsenal (Pitch-Level Breakdown):",
         all_pitchers,
         index=all_pitchers.index('Gausman, Kevin') if 'Gausman, Kevin' in all_pitchers else 0
     )
@@ -783,7 +818,8 @@ with tab_traits:
         <b>Actionable Recommendations for Blue Jays Management:</b><br>
         1. <b>Break Count &amp; Repeat Habits:</b> Mix ~15% more elevated four-seam fastballs in Ahead counts and avoid repeating the exact same pitch type back-to-back on 0-2 counts.<br>
         2. <b>Build Secondary Whiff Options:</b> One-dimensional arms (e.g., Gausman, Hoffman, Lauer, Fisher) should develop a second reliable put-away pitch rather than relying on a single pitch for whiffs.<br>
-        3. <b>Leverage Balanced Arsenals:</b> Multi-pitch arms with 3+ whiff options (e.g., Scherzer, Bassitt) are the hardest to game-plan against and should be prioritized in high-leverage spots.
+        3. <b>Leverage Balanced Arsenals:</b> Multi-pitch arms with 3+ whiff options (e.g., Scherzer, Bassitt) are the hardest to game-plan against and should be prioritized in high-leverage spots.<br>
+        4. <b>Prioritize Location &amp; Pitch-Specific Velocity:</b> Elevate 93+ mph fastballs to 3.0–4.0 ft, bury offspeed pitches below 1.5 ft on chase counts, and emphasize movement/location over raw speed on sliders and sweepers.
     </div>
     """, unsafe_allow_html=True)
 
