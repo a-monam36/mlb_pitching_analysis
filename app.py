@@ -158,72 +158,72 @@ def load_and_preprocess_data():
 
 tor_raw = load_and_preprocess_data()
 
-# ---------------------------------------------------------
-# Sidebar Controls
-# ---------------------------------------------------------
-with st.sidebar:
-    st.image(
-        "https://upload.wikimedia.org/wikipedia/en/thumb/b/ba/Toronto_Blue_Jays_logo.svg/300px-Toronto_Blue_Jays_logo.svg.png",
-        width=110
-    )
-    st.markdown("### **Postseason Filter Console**")
-    st.caption("Filter the dataset by pitcher, batter handedness, count state, and base runners.")
-
-    all_pitchers = sorted(list(tor_raw['player_name'].dropna().unique()))
-    selected_pitchers = st.multiselect("👤 Pitcher(s)", all_pitchers, default=[])
-
-    stand_filter = st.radio(
-        "🏏 Batter Handedness",
-        ['All (L & R)', 'Right-Handed (R)', 'Left-Handed (L)'],
-        horizontal=True
-    )
-
-    count_filter = st.selectbox(
-        "⚾ Count State",
-        [
-            'All Counts',
-            'Ahead (0-1, 0-2, 1-2)',
-            'Behind (2-0, 2-1, 3-0, 3-1)',
-            'Even / Full (0-0, 1-0, 1-1, 2-2, 3-2)'
-        ],
-        index=0
-    )
-
-    runners_filter = st.radio(
-        "🏃 Base Runners",
-        ['All States', 'Bases Empty', 'Runners On'],
-        horizontal=True
-    )
-
-    st.markdown("---")
-    st.markdown("### **Project Info**")
-    st.markdown("""
-    **Course:** MATH 1130  
-    **Team:** Data Science Group A  
-    **Dataset:** MLB 2025 Postseason Statcast (TOR: 2,788 pitches)  
-    """)
-
-# ---------------------------------------------------------
-# Apply Global Filters
-# ---------------------------------------------------------
+# Needed for the Tab 4 pitcher dropdown & charts
+all_pitchers = sorted(list(tor_raw['player_name'].dropna().unique()))
 tor = tor_raw.copy()
 
-if selected_pitchers:
-    tor = tor[tor['player_name'].isin(selected_pitchers)]
+# ---------------------------------------------------------
+# Sidebar Controls (COMMENTED OUT)
+# ---------------------------------------------------------
+# with st.sidebar:
+#     st.image(
+#         "https://upload.wikimedia.org/wikipedia/en/thumb/b/ba/Toronto_Blue_Jays_logo.svg/300px-Toronto_Blue_Jays_logo.svg.png",
+#         width=110
+#     )
+#     st.markdown("### **Postseason Filter Console**")
+#     st.caption("Filter the dataset by pitcher, batter handedness, count state, and base runners.")
+#
+#     selected_pitchers = st.multiselect("👤 Pitcher(s)", all_pitchers, default=[])
+#
+#     stand_filter = st.radio(
+#         "🏏 Batter Handedness",
+#         ['All (L & R)', 'Right-Handed (R)', 'Left-Handed (L)'],
+#         horizontal=True
+#     )
+#
+#     count_filter = st.selectbox(
+#         "⚾ Count State",
+#         [
+#             'All Counts',
+#             'Ahead (0-1, 0-2, 1-2)',
+#             'Behind (2-0, 2-1, 3-0, 3-1)',
+#             'Even / Full (0-0, 1-0, 1-1, 2-2, 3-2)'
+#         ],
+#         index=0
+#     )
+#
+#     runners_filter = st.radio(
+#         "🏃 Base Runners",
+#         ['All States', 'Bases Empty', 'Runners On'],
+#         horizontal=True
+#     )
+#
+#     st.markdown("---")
+#     st.markdown("### **Project Info**")
+#     st.markdown("""
+#     **Course:** MATH 1130  
+#     **Team:** Data Science Group A  
+#     **Dataset:** MLB 2025 Postseason Statcast (TOR: 2,788 pitches)  
+#     """)
 
-if stand_filter == 'Right-Handed (R)':
-    tor = tor[tor['stand'] == 'R']
-elif stand_filter == 'Left-Handed (L)':
-    tor = tor[tor['stand'] == 'L']
-
-if count_filter != 'All Counts':
-    tor = tor[tor['count_state'] == count_filter]
-
-if runners_filter == 'Bases Empty':
-    tor = tor[~tor['is_runner_on']]
-elif runners_filter == 'Runners On':
-    tor = tor[tor['is_runner_on']]
-
+# ---------------------------------------------------------
+# Apply Global Filters (COMMENTED OUT)
+# ---------------------------------------------------------
+# if selected_pitchers:
+#     tor = tor[tor['player_name'].isin(selected_pitchers)]
+#
+# if stand_filter == 'Right-Handed (R)':
+#     tor = tor[tor['stand'] == 'R']
+# elif stand_filter == 'Left-Handed (L)':
+#     tor = tor[tor['stand'] == 'L']
+#
+# if count_filter != 'All Counts':
+#     tor = tor[tor['count_state'] == count_filter]
+#
+# if runners_filter == 'Bases Empty':
+#     tor = tor[~tor['is_runner_on']]
+# elif runners_filter == 'Runners On':
+#     tor = tor[tor['is_runner_on']]
 # ---------------------------------------------------------
 # Header Banner
 # ---------------------------------------------------------
