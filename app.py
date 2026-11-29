@@ -470,7 +470,7 @@ with tab_pred:
     <div class="insight-box">
         <b>Q1 Takeaway (3-0 Count Excluded):</b><br>
         &bull; <b>When Behind (2-0, 2-1, 3-1):</b> Pitchers rely heavily on Four-Seam Fastballs (FF) to throw a strike—<b>43.8%</b> vs. left-handed batters and <b>36.9%</b> vs. right-handed batters (about 14–17% more often than when ahead).<br>
-        &bull; <b>When Ahead (0-1, 0-2, 1-2):</b> Pitchers switch to chase pitches to get strikeouts—primarily <b>Splitters (FS)</b> against lefties and <b>Sliders (SL)</b> against righties.
+        &bull; <b>When Ahead (0-1, 0-2, 1-2):</b> Fastball usage drops (<b>26.9%</b> vs. lefties, <b>23.1%</b> vs. righties) as pitchers switch to chase pitches—peaking at <b>29.4% Splitters (FS)</b> vs. lefties (1-2) and <b>45.5% Sliders (SL)</b> vs. righties (0-2).
     </div>
     """, unsafe_allow_html=True)
 
