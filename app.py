@@ -468,10 +468,9 @@ with tab_pred:
 
     st.markdown("""
     <div class="insight-box">
-        <b>Q1 Takeaway (3-0 Excluded):</b> When <b>behind in the count</b> (2-0, 2-1, 3-1), Blue Jays pitchers heavily spike their 
-        Four-Seam Fastball (FF) usage to throw a strike—weighted averages of <b>43.8% vs. LHB</b> (+16.9 pts over Ahead) 
-        and <b>36.9% vs. RHB</b> (+13.8 pts over Ahead). When <b>ahead</b> (0-1, 0-2, 1-2), they pivot sharply to 
-        offspeed chase pitches—<b>Splitters (FS)</b> against LHB and <b>Sliders (SL)</b> against RHB.
+        <b>Q1 Takeaway (3-0 Count Excluded):</b><br>
+        &bull; <b>When Behind (2-0, 2-1, 3-1):</b> Pitchers rely heavily on Four-Seam Fastballs (FF) to throw a strike—<b>43.8%</b> vs. left-handed batters and <b>36.9%</b> vs. right-handed batters (about 14–17% more often than when ahead).<br>
+        &bull; <b>When Ahead (0-1, 0-2, 1-2):</b> Pitchers switch to chase pitches to get strikeouts—primarily <b>Splitters (FS)</b> against lefties and <b>Sliders (SL)</b> against righties.
     </div>
     """, unsafe_allow_html=True)
 
