@@ -717,9 +717,9 @@ with tab_traits:
     st.markdown("""
     <div class="insight-box">
         <b>Pitcher Execution Takeaways:</b><br>
-        &bull; <b>Elevate the Fastball:</b> Whiffs cluster at the top of and above the strike zone (3.0–4.0 ft) when velocity reaches 93–98 mph.<br>
-        &bull; <b>Bury the Offspeed:</b> Offspeed pitches (80–88 mph) generate chase whiffs below the zone (&lt;1.5 ft), but turn into contact when left up in the zone.<br>
-        &bull; <b>Velocity vs. Movement:</b> Extra speed directly boosts whiffs on <b>4-Seam Fastballs &amp; Splitters</b>, whereas <b>Sliders &amp; Sweepers</b> overlap heavily in speed—meaning location and movement matter more than raw velocity.
+        &bull; <b>Throw Fastballs High:</b> Fastballs get the most swings-and-misses at the top of—or just above—the strike zone when thrown hard.<br>
+        &bull; <b>Keep Offspeed Pitches Low:</b> Slower pitches get batters to chase and miss below the strike zone, but get hit easily when left too high.<br>
+        &bull; <b>Speed vs. Control:</b> Extra speed helps <b>4-Seam Fastballs and Splitters</b> get more misses, while for <b>Sliders and Sweepers</b>, location and movement matter much more than speed.
     </div>
     """, unsafe_allow_html=True)
 
@@ -762,12 +762,12 @@ with tab_traits:
     st.dataframe(p_mix.sort_values('Pitches', ascending=False).round(2), use_container_width=True)
 
     st.markdown("""
-    <div class="recommendation-box">
+    <div class="rec-box">
         <b>Actionable Recommendations for Blue Jays Management:</b><br>
-        1. <b>Break Count &amp; Repeat Habits:</b> Mix ~15% more elevated four-seam fastballs in Ahead counts and avoid repeating the exact same pitch type back-to-back on 0-2 counts.<br>
-        2. <b>Build Secondary Whiff Options:</b> One-dimensional arms (e.g., Gausman, Hoffman, Lauer, Fisher) should develop a second reliable put-away pitch rather than relying on a single pitch for whiffs.<br>
-        3. <b>Leverage Balanced Arsenals:</b> Multi-pitch arms with 3+ whiff options (e.g., Scherzer, Bassitt) are the hardest to game-plan against and should be prioritized in high-leverage spots.<br>
-        4. <b>Prioritize Location &amp; Pitch-Specific Velocity:</b> Elevate 93+ mph fastballs to 3.0–4.0 ft, bury offspeed pitches below 1.5 ft on chase counts, and emphasize movement/location over raw speed on sliders and sweepers.
+        1. <b>Break Predictable Habits:</b> Mix in more high fastballs when ahead in the count, and avoid throwing the exact same pitch twice in a row on two-strike counts.<br>
+        2. <b>Add a Second Strikeout Pitch:</b> Pitchers who rely mostly on one pitch for strikeouts (like Gausman, Hoffman, Lauer, and Fisher) should develop a second reliable option.<br>
+        3. <b>Use Balanced Pitchers in Big Moments:</b> Pitchers with several strong pitch options (like Scherzer and Bassitt) are harder for batters to guess and should be used in key situations.<br>
+        4. <b>Focus on Pitch Location:</b> Throw fastballs high in the strike zone, keep offspeed pitches low so batters chase them, and focus on movement and control rather than pure speed for sliders and sweepers.
     </div>
     """, unsafe_allow_html=True)
 
