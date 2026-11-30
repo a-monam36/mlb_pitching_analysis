@@ -474,32 +474,29 @@ with tab_pred:
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown("---")
-
-    with col_q2_1:
-        st.subheader("Q2: Pitch Sequencing — Transition Matrix P(Next | Previous)")
-        seq_df = tor.dropna(subset=['prev_pitch_type', 'pitch_type'])
-        if len(seq_df) > 0:
-            trans_matrix = pd.crosstab(
-                seq_df['prev_pitch_type'],
-                seq_df['pitch_type'],
-                normalize='index'
-            ) * 100
-            fig_trans = px.imshow(
-                trans_matrix.round(1),
-                labels=dict(x="Current Pitch Type", y="Previous Pitch Type", color="Prob (%)"),
-                x=trans_matrix.columns,
-                y=trans_matrix.index,
-                color_continuous_scale="Blues",
-                text_auto='.1f',
-                aspect="auto",
-                title="<b>Pitch-to-Pitch Transition Probabilities (%) — Diagonal = Repeat Pitch</b>"
-            )
-            st.plotly_chart(fig_trans, use_container_width=True)
-            st.caption("If pitch selection were random across 9 pitch types, each cell would be ~11.1%. High diagonal values (40–52%) show strong back-to-back repeat tendencies.")
-        else:
-            st.info("Not enough sequential pitches for the current filter.")
-
+st.markdown("---")
+    st.subheader("Q2: Pitch Sequencing — Transition Matrix P(Next | Previous)")
+    seq_df = tor.dropna(subset=['prev_pitch_type', 'pitch_type'])
+    if len(seq_df) > 0:
+        trans_matrix = pd.crosstab(
+            seq_df['prev_pitch_type'],
+            seq_df['pitch_type'],
+            normalize='index'
+        ) * 100
+        fig_trans = px.imshow(
+            trans_matrix.round(1),
+            labels=dict(x="Current Pitch Type", y="Previous Pitch Type", color="Prob (%)"),
+            x=trans_matrix.columns,
+            y=trans_matrix.index,
+            color_continuous_scale="Blues",
+            text_auto='.1f',
+            aspect="auto",
+            title="<b>Pitch-to-Pitch Transitions (%) — Diagonal = Repeat Pitch</b>"
+        )
+        st.plotly_chart(fig_trans, use_container_width=True)
+        st.caption("If pitch selection were random across 9 pitch types, each cell would be ~11.1%. High diagonal values (40–52%) show strong back-to-back repeat tendencies.")
+    else:
+        st.info("Not enough sequential pitches for the current filter.")
 
 # =========================================================
 # TAB 3: PREDICTABILITY VS OUTCOMES (Q3 - JONATHAN'S WORK)
