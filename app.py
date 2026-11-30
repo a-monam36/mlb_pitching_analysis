@@ -475,7 +475,6 @@ with tab_pred:
     """, unsafe_allow_html=True)
 
     st.markdown("---")
-    col_q2_1, col_q2_2 = st.columns([3, 2])
 
     with col_q2_1:
         st.subheader("Q2: Pitch Sequencing — Transition Matrix P(Next | Previous)")
@@ -501,24 +500,6 @@ with tab_pred:
         else:
             st.info("Not enough sequential pitches for the current filter.")
 
-    with col_q2_2:
-        st.subheader("Runners on Base Impact")
-        runner_crosstab = pd.crosstab(
-            tor['runner_state'],
-            tor['pitch_type'],
-            normalize='index'
-        ) * 100
-        fig_runner = px.bar(
-            runner_crosstab.reset_index().melt(id_vars='runner_state', var_name='Pitch Type', value_name='Percentage'),
-            x='runner_state',
-            y='Percentage',
-            color='Pitch Type',
-            barmode='stack',
-            title='<b>Pitch Mix: Bases Empty vs. Runners On</b>',
-            color_discrete_sequence=px.colors.qualitative.Prism
-        )
-        fig_runner.update_layout(yaxis_title="Percentage (%)", xaxis_title="", plot_bgcolor='white')
-        st.plotly_chart(fig_runner, use_container_width=True)
 
 # =========================================================
 # TAB 3: PREDICTABILITY VS OUTCOMES (Q3 - JONATHAN'S WORK)
