@@ -648,59 +648,25 @@ with tab_outcomes:
     </div>
     """, unsafe_allow_html=True)
 
-    with st.expander("📐 View Pearson Correlation Working Table (Current Sample)"):
-        metric_choice = st.radio("Select Outcome:", ["Whiff Rate (%)", "Avg Exit Velocity (mph)"], horizontal=True)
-        if metric_choice == "Whiff Rate (%)":
-            x = valid_w['predictability_pct']
-            y = valid_w['whiff_rate_pct']
-            df_ref = valid_w
-        else:
-            x = valid_ev['predictability_pct']
-            y = valid_ev['avg_exit_velo']
-            df_ref = valid_ev
 
-        calc_df = pd.DataFrame({
-            'Pitcher': df_ref['player_name'],
-            'Pitches': df_ref['total_pitches'],
-            'Predictability (x)': x,
-            metric_choice + ' (y)': y,
-            'x - x̄': x - x.mean(),
-            'y - ȳ': y - y.mean(),
-            '(x - x̄)(y - ȳ)': (x - x.mean()) * (y - y.mean())
-        })
-        st.dataframe(calc_df.round(3), use_container_width=True)
+    
+    with st.expander("🔍 Case Study: Brendon Little (Why Pitch-Level Breakdowns Matter)"):
+        little_df = tor_raw[tor_raw['pitcher'] == 663893].copy()
+        little_df['ev_bip'] = little_df['launch_speed'].where(little_df['description'].eq('hit_into_play'))
+        little_df['is_hr'] = little_df['events'].eq('home_run')
+        little_tbl = little_df.groupby('pitch_name').agg(
+            Pitches=('pitch_type', 'size'),
+            Swings=('is_swing', 'sum'),
+            Whiffs=('is_whiff', 'sum'),
+            Measured_BIP=('ev_bip', 'count'),
+            Avg_EV=('ev_bip', 'mean'),
+            HR=('is_hr', 'sum')
+        ).reset_index()
+        little_tbl['Whiff %'] = (little_tbl['Whiffs'] / little_tbl['Swings'].where(little_tbl['Swings'] > 0) * 100).round(1)
+        st.dataframe(little_tbl.round(2), use_container_width=True)
+        st.caption("Little had a balanced mix (34.4% predictability) and 33.3% whiff rate (driven by his Knuckle Curve at 55.6%), yet allowed the highest average exit velocity (95.3 mph) and 2 HRs on his Sinker.")
 
-    col_ex1, col_ex2 = st.columns(2)
-    with col_ex1:
-        with st.expander("🔍 Case Study: Brendon Little (Why Pitch-Level Breakdowns Matter)"):
-            little_df = tor_raw[tor_raw['pitcher'] == 663893].copy()
-            little_df['ev_bip'] = little_df['launch_speed'].where(little_df['description'].eq('hit_into_play'))
-            little_df['is_hr'] = little_df['events'].eq('home_run')
-            little_tbl = little_df.groupby('pitch_name').agg(
-                Pitches=('pitch_type', 'size'),
-                Swings=('is_swing', 'sum'),
-                Whiffs=('is_whiff', 'sum'),
-                Measured_BIP=('ev_bip', 'count'),
-                Avg_EV=('ev_bip', 'mean'),
-                HR=('is_hr', 'sum')
-            ).reset_index()
-            little_tbl['Whiff %'] = (little_tbl['Whiffs'] / little_tbl['Swings'].where(little_tbl['Swings'] > 0) * 100).round(1)
-            st.dataframe(little_tbl.round(2), use_container_width=True)
-            st.caption("Little had a balanced mix (34.4% predictability) and 33.3% whiff rate (driven by his Knuckle Curve at 55.6%), yet allowed the highest average exit velocity (95.3 mph) and 2 HRs on his Sinker.")
 
-    with col_ex2:
-        with st.expander("✋ Pitcher Throwing Hand Comparison (LHP vs. RHP)"):
-            hand_tbl = tor_raw.groupby('p_throws').agg(
-                Pitchers=('pitcher', 'nunique'),
-                Pitches=('pitch_type', 'size'),
-                Swings=('is_swing', 'sum'),
-                Whiffs=('is_whiff', 'sum')
-            ).reset_index()
-            hand_ev = tor_raw[tor_raw['description'].eq('hit_into_play')].groupby('p_throws')['launch_speed'].mean().reset_index(name='Avg_EV_mph')
-            hand_tbl = hand_tbl.merge(hand_ev, on='p_throws', how='left')
-            hand_tbl['Whiff %'] = (hand_tbl['Whiffs'] / hand_tbl['Swings'] * 100).round(2)
-            st.dataframe(hand_tbl.round(2), use_container_width=True)
-            st.caption("Small LHP sample (n=4 pitchers) makes handedness trends descriptive only—throwing hand does not explain the predictability-outcome relationship.")
 
 # =========================================================
 # TAB 4: PITCH TRAITS, LOCATION & INDIVIDUAL SCOUTING
