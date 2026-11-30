@@ -474,7 +474,7 @@ with tab_pred:
     </div>
     """, unsafe_allow_html=True)
 
-st.markdown("---")
+    st.markdown("---")
     st.subheader("Q2: Pitch Sequencing — Transition Matrix P(Next | Previous)")
     seq_df = tor.dropna(subset=['prev_pitch_type', 'pitch_type'])
     if len(seq_df) > 0:
@@ -497,7 +497,6 @@ st.markdown("---")
         st.caption("If pitch selection were random across 9 pitch types, each cell would be ~11.1%. High diagonal values (40–52%) show strong back-to-back repeat tendencies.")
     else:
         st.info("Not enough sequential pitches for the current filter.")
-
 # =========================================================
 # TAB 3: PREDICTABILITY VS OUTCOMES (Q3 - JONATHAN'S WORK)
 # =========================================================
