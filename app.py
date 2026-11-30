@@ -494,7 +494,13 @@ with tab_pred:
             title="<b>Pitch-to-Pitch Transitions (%) — Diagonal = Repeat Pitch</b>"
         )
         st.plotly_chart(fig_trans, use_container_width=True)
-        st.caption("If pitch selection were random across 9 pitch types, each cell would be ~11.1%. High diagonal values (40–52%) show strong back-to-back repeat tendencies.")
+        st.markdown("""
+        <div class="insight-box">
+            <b>Q2 Takeaway:</b><br>
+            &bull; <b>Repeating Pitches (Dark Diagonal):</b> Blue Jays pitchers frequently threw the exact same pitch twice in a row.<br>
+            &bull; <b>The Fastball Reset (FF Column):</b> When pitchers don't repeat the same pitch, they most commonly reset back to a <b>Four-Seam Fastball (FF)</b>.
+        </div>
+        """, unsafe_allow_html=True)
     else:
         st.info("Not enough sequential pitches for the current filter.")
 # =========================================================
