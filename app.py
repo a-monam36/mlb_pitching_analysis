@@ -243,10 +243,10 @@ st.markdown("<br>", unsafe_allow_html=True)
 # ---------------------------------------------------------
 tab_overview, tab_pred, tab_outcomes, tab_traits, tab_indiv = st.tabs([
     "📊 Overview & Arsenal",
-    "🎯 Team Predictability & Sequencing (Part A)",
-    "📈 Predictability vs. Outcomes (Q3)",
+    "🎯 Team Pitching Habits",
+    "📈 Predictability vs. Outcomes",
     "⚡ Pitch Traits, Location & Recommendations",
-    "👤 Individual Pitchers (Part B)"
+    "👤 Individual Pitcher Habits"
 ])
 
 # =========================================================
@@ -355,9 +355,12 @@ with tab_overview:
 # =========================================================
 # TAB 2: TEAM PREDICTABILITY & SEQUENCING (PART A)
 # =========================================================
+# =========================================================
+# TAB 2: TEAM PITCHING HABITS
+# =========================================================
 with tab_pred:
-    # --- A2: Count & Stance ---
-    st.subheader("A2: Pitch Selection (%) by Count & Batter Stance — All Pitchers")
+    # --- 1. Count & Stance ---
+    st.subheader("1. Pitch Selection by Ball-Strike Count & Batter Stance")
 
     exclude_30 = st.checkbox(
         "Exclude small-sample 3-0 count (only 32 pitches total: 18 vs. LHB, 14 vs. RHB)",
@@ -412,16 +415,16 @@ with tab_pred:
 
     st.markdown("""
     <div class="insight-box">
-        <b>A2 Takeaway — Highly Predictable by Count:</b> Blue Jays pitchers throw noticeably more 4-Seam Fastballs when behind in the count
-        and lean heavily on Splitters (vs. lefties) and Sliders (vs. righties) when ahead. The 3-0 count is excluded from the summary because its sample is too small.<br>
-        <b>Recommendation:</b> Mix in more fastballs when ahead in the count, and use more Cutters (FC) and Sinkers (SI) instead of straight fastballs when behind.
+        <b>Takeaway — Very Predictable by Count:</b> Blue Jays pitchers throw many more 4-Seam Fastballs when behind in the count,
+        and switch to Splitters (vs. lefties) and Sliders (vs. righties) when ahead. The 3-0 count is excluded because it has too few pitches.<br>
+        <b>Recommendation:</b> Throw more fastballs when ahead in the count, and mix in more Cutters (FC) and Sinkers (SI) instead of straight fastballs when behind.
     </div>
     """, unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # --- A3: Pitch Number & Stance ---
-    st.subheader("A3: Pitch Selection by Pitch Number & Stance (%) — All Pitchers")
+    # --- 2. Pitch Number & Stance ---
+    st.subheader("2. Pitch Selection by Pitch Number in At-Bat")
     pn_tor = tor.dropna(subset=['pitch_number', 'stand', 'pitch_type']).copy()
     pn_tor = pn_tor[pn_tor['pitch_number'] <= 10]
     pn_crosstab = pd.crosstab(
@@ -468,19 +471,19 @@ with tab_pred:
 
     st.markdown("""
     <div class="insight-box">
-        <b>A3 Takeaway — Count Matters More Than Pitch Number:</b> Pitchers often start an at-bat with a 4-Seam Fastball, but after Pitch 1,
-        pitch number shows much smaller shifts than the ball-strike count.<br>
-        <b>Recommendation:</b> Focus strategy on Count (A2) and Repeat Habits (A5) rather than pitch number.
+        <b>Takeaway — Count Matters More Than Pitch Number:</b> Pitchers often start Pitch 1 with a 4-Seam Fastball,
+        but after that, pitch number shows much smaller shifts than the ball-strike count.<br>
+        <b>Recommendation:</b> Focus strategy on the ball-strike count and back-to-back repeats rather than pitch number.
     </div>
     """, unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # --- A4 & A5 Side by Side ---
+    # --- 3. Runners On & Outs + 4. Back-to-Back Repeats ---
     col_a4, col_a5 = st.columns(2)
 
     with col_a4:
-        st.subheader("A4: Runners On & Outs — All Pitchers")
+        st.subheader("3. Runners On Base & Outs")
         ro_order = ['False-0', 'False-1', 'False-2', 'True-0', 'True-1', 'True-2']
         ro_matrix = pd.crosstab(tor['runners_outs'], tor['pitch_type'], normalize='index') * 100
         ro_matrix = ro_matrix.reindex([s for s in ro_order if s in ro_matrix.index])
@@ -493,20 +496,19 @@ with tab_pred:
             color_continuous_scale="YlGnBu",
             text_auto='.1f',
             aspect="auto",
-            title="<b>Runners On and Outs — All Pitchers (%)</b>"
+            title="<b>Pitch Mix by Runners On & Outs (%)</b>"
         )
         st.plotly_chart(fig_ro, use_container_width=True)
 
         st.markdown("""
         <div class="insight-box">
-            <b>A4 Takeaway — Steady Across Base States:</b> Pitch selection barely changes whether runners are on base or not.
-            Left and right batters are combined here to keep sample sizes reliable.<br>
-            <b>Recommendation:</b> No major changes needed for base-out situations—focus on Count (A2) and Transitions (A5).
+            <b>Takeaway — Steady With Runners On:</b> Pitch selection barely changes whether runners are on base or not.<br>
+            <b>Recommendation:</b> No major changes needed here—focus on ball-strike counts and back-to-back repeats instead.
         </div>
         """, unsafe_allow_html=True)
 
     with col_a5:
-        st.subheader("A5: Team Transition Matrix — Prev to Current Pitch")
+        st.subheader("4. Back-to-Back Pitch Repeats")
         seq_df = tor.dropna(subset=['prev_pitch_type', 'pitch_type'])
         if len(seq_df) > 0:
             trans_matrix = pd.crosstab(
@@ -522,14 +524,14 @@ with tab_pred:
                 color_continuous_scale="Blues",
                 text_auto='.1f',
                 aspect="auto",
-                title="<b>Transition Probabilities (%) — Diagonal = Repeat Pitch</b>"
+                title="<b>Previous Pitch → Current Pitch (%) — Diagonal = Repeat</b>"
             )
             st.plotly_chart(fig_trans, use_container_width=True)
 
             st.markdown("""
             <div class="insight-box">
-                <b>A5 Takeaway — Strong Repeat Habit:</b> The dark diagonal shows pitchers very frequently throw the exact same pitch back-to-back.<br>
-                <b>Recommendation:</b> Limit back-to-back repeats and alternate more between hard fastballs and slower offspeed pitches.
+                <b>Takeaway — Strong Repeat Habit:</b> The dark diagonal shows pitchers very often throw the exact same pitch twice in a row.<br>
+                <b>Recommendation:</b> Limit back-to-back repeats and alternate more between fastballs and slower offspeed pitches.
             </div>
             """, unsafe_allow_html=True)
 
@@ -884,25 +886,32 @@ with tab_traits:
 # =========================================================
 # TAB 5: INDIVIDUAL PITCHERS (PART B + TEAM A VS INDIVIDUAL B TABLE)
 # =========================================================
+# =========================================================
+# TAB 5: INDIVIDUAL PITCHER HABITS
+# =========================================================
 with tab_indiv:
-    st.subheader("Team (Part A) vs. Individual (Part B) Summary")
+    st.subheader("Team vs. Individual Summary")
+    st.write(
+        "Team averages can hide how extreme individual pitchers are. Here is how the 11 main pitchers (100+ pitches) "
+        "compare to the team overall:"
+    )
 
     ab_summary_df = pd.DataFrame([
-        ("A1 vs B1: Overall Mix", "Yes, predictable.", "Yes, predictable and more extreme than the team.", "Team averages hide individual extremes."),
-        ("A2 vs B2: Count vs. Pitch Type", "Yes, highly predictable.", "Yes, highly predictable and more extreme than the team.", "Game-plan by pitcher, not just by team."),
-        ("A3 vs B3: Pitch Number in At-Bat", "Yes, predictable on Pitch 1.", "Yes, predictable and more extreme on Pitch 2+.", "Mix in more offspeed pitches on Pitch 1."),
-        ("A4 vs B4: Runners On / Outs", "No, steady across base states.", "No, steady—same as the team.", "Focus adjustments on count, not base runners."),
-        ("A5 vs B5: Transition (Prev → Current)", "Yes, strong repeat habit.", "Yes, strong repeat habit—more extreme than the team.", "Limit back-to-back repeats, especially at 0-2."),
-        ("A6 vs B6: Whiff % Put-Away Pitch", "Yes, predictable strikeout pitch.", "Yes, predictable and more one-dimensional.", "Develop a second reliable strikeout pitch."),
-        ("A7 vs B7: Count State (Ahead / Behind)", "Yes, highly predictable.", "Yes, highly predictable and more extreme than the team.", "Throw more FF when ahead; more FC/SI when behind.")
-    ], columns=["Analysis", "Team Finding (Part A)", "Individual Finding (Part B)", "Management Takeaway"])
+        ("Overall Pitch Mix", "Predictable.", "Even more extreme than the team.", "Team averages hide individual habits."),
+        ("Ball-Strike Count", "Very predictable.", "Even more extreme than the team.", "Game-plan by pitcher, not just by team."),
+        ("Pitch Number in At-Bat", "Predictable on Pitch 1.", "Steady after Pitch 1.", "Mix in more offspeed pitches on Pitch 1."),
+        ("Runners On & Outs", "Not predictable (steady).", "Not predictable (steady).", "Focus adjustments on count, not base runners."),
+        ("Back-to-Back Pitch Repeats", "Strong repeat habit.", "Even stronger repeat habit.", "Limit throwing the same pitch twice in a row."),
+        ("Strikeout (Put-Away) Pitch", "Predictable strikeout pitch.", "More one-dimensional.", "Develop a second reliable strikeout pitch."),
+        ("Ahead vs. Behind Counts", "Very predictable.", "Even more extreme than the team.", "Throw more FF when ahead; more FC/SI when behind.")
+    ], columns=["Situation", "Team Finding", "Individual Finding", "Management Takeaway"])
     st.dataframe(ab_summary_df, use_container_width=True, hide_index=True)
 
     st.markdown("---")
-    st.subheader("B2: Count vs. Pitch Type (11 Qualified Pitchers, n ≥ 100)")
+    st.subheader("1. Ball-Strike Count: Favorite Pitch When Ahead vs. Behind")
     st.write(
-        "Every qualified pitcher throws more 4-Seam Fastballs when behind in the count, and most lean heavily on one favorite "
-        "offspeed pitch when ahead. Because each pitcher's go-to pitch is different, coaches can tailor adjustments per player."
+        "Every qualified pitcher throws more 4-Seam Fastballs when behind in the count, and most rely heavily on one favorite "
+        "offspeed pitch when ahead. Because each pitcher's go-to pitch is different, coaches should tailor adjustments per player."
     )
 
     b2_df = pd.DataFrame([
@@ -922,8 +931,8 @@ with tab_indiv:
 
     st.markdown("""
     <div class="recommendation-box">
-        <b>B2 Recommendation:</b> Use the same count rule as the team (more fastballs when ahead, fewer straight fastballs when behind),
-        but adjust it for each pitcher's habits—for example, mixing in more fastballs when a pitcher relies too heavily on a single offspeed pitch ahead in the count.
+        <b>Recommendation:</b> Use the same count rule as the team (more fastballs when ahead, fewer straight fastballs when behind),
+        but tailor it to each pitcher—for example, mixing in more fastballs when a pitcher leans too heavily on one offspeed pitch ahead in the count.
     </div>
     """, unsafe_allow_html=True)
 
@@ -931,28 +940,28 @@ with tab_indiv:
 
     col_b3, col_b4 = st.columns(2)
     with col_b3:
-        st.markdown("### B3: Pitch Number in At-Bat")
+        st.markdown("### 2. Pitch Number in At-Bat")
         st.markdown("""
         <div class="insight-box">
-            <b>Mostly Steady After Pitch 1:</b> Most qualified pitchers start with a 4-Seam Fastball on Pitch 1, then mix pitches after that.
-            Count (<b>B2</b>) and Repeat Habits (<b>B5</b>) are much stronger clues for batters.
+            <b>Mostly Steady After Pitch 1:</b> Most pitchers start Pitch 1 with a 4-Seam Fastball, then mix pitches after that.
+            Ball-strike count and back-to-back repeats are much stronger clues for batters.
         </div>
         """, unsafe_allow_html=True)
 
     with col_b4:
-        st.markdown("### B4: Runners On & Outs")
+        st.markdown("### 3. Runners On Base & Outs")
         st.markdown("""
         <div class="insight-box">
             <b>Little Change With Runners On:</b> Just like the team-level results, individual pitchers barely change their pitch mix
-            based on runners on base or outs. Focus adjustments on Count (<b>B2</b>) and Transitions (<b>B5</b>).
+            when runners are on base. Focus adjustments on ball-strike counts and back-to-back repeats.
         </div>
         """, unsafe_allow_html=True)
 
     st.markdown("---")
 
-    st.subheader("B5: Back-to-Back Repeat Tendency (Ranked)")
+    st.subheader("4. Back-to-Back Pitch Repeats (Ranked by Pitcher)")
     st.write(
-        "Many Blue Jays pitchers repeat the exact same pitch back-to-back 50–65% of the time—making sequencing one of the easiest habits for batters to read."
+        "Many Blue Jays pitchers throw the exact same pitch twice in a row 50–65% of the time—making pitch repeats one of the easiest habits for batters to read."
     )
 
     b5_df = pd.DataFrame([
@@ -975,7 +984,7 @@ with tab_indiv:
 
     st.markdown("""
     <div class="recommendation-box">
-        <b>B5 Recommendation:</b> Set a repeat limit for pitchers so they stop throwing the same pitch twice in a row once their repeat rate gets too high.
+        <b>Recommendation:</b> Set a repeat limit for pitchers so they stop throwing the same pitch twice in a row once their repeat rate gets too high.
     </div>
     """, unsafe_allow_html=True)
 
