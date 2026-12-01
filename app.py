@@ -848,8 +848,7 @@ with tab_traits:
         <b>Pitcher Execution Takeaways:</b><br>
         &bull; <b>Throw Fastballs High:</b> Fastballs get the most swings-and-misses at the top of—or just above—the strike zone when thrown hard.<br>
         &bull; <b>Keep Offspeed Pitches Low:</b> Slower pitches get batters to chase and miss below the strike zone, but get hit easily when left too high.<br>
-        &bull; <b>Speed vs. Control:</b> Extra speed helps <b>4-Seam Fastballs and Splitters</b> get more misses, while for <b>Sliders and Sweepers</b>, location and movement matter much more than speed.
-    </div>
+        &bull; <b>Speed Alone Isn't Enough:</b> Across almost every pitch type, the red (Whiff) and blue (Contact) speed boxes overlap heavily—showing that <b>pitch location and movement</b>, matter much more than throwing a mile or two harder.
     """, unsafe_allow_html=True)
 
     swing_counts_by_pitch = swings_subset['pitch_name'].value_counts()
