@@ -483,4 +483,4 @@ with tab_pred:
         st.subheader("A4: Runners On & Outs — All Pitchers")
         ro_order = ['False-0', 'False-1', 'False-2', 'True-0', 'True-1', 'True-2']
         ro_matrix = pd.crosstab(tor['runners_outs'], tor['pitch_type'], normalize='index') * 100
-        ro_matrix = ro_matr
+                ro_matrix = ro_matrix.reindex([s for s in ro_order if s in ro_matrix.index])
