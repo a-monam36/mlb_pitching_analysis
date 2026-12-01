@@ -483,4 +483,531 @@ with tab_pred:
         st.subheader("A4: Runners On & Outs — All Pitchers")
         ro_order = ['False-0', 'False-1', 'False-2', 'True-0', 'True-1', 'True-2']
         ro_matrix = pd.crosstab(tor['runners_outs'], tor['pitch_type'], normalize='index') * 100
-                ro_matrix = ro_matrix.reindex([s for s in ro_order if s in ro_matrix.index])
+        ro_matrix = ro_matrix.reindex([s for s in ro_order if s in ro_matrix.index])
+
+        fig_ro = px.imshow(
+            ro_matrix.round(1),
+            labels=dict(x="Pitch Type", y="Runners On - Outs", color="Prob (%)"),
+            x=ro_matrix.columns,
+            y=ro_matrix.index,
+            color_continuous_scale="YlGnBu",
+            text_auto='.1f',
+            aspect="auto",
+            title="<b>Runners On and Outs — All Pitchers (%)</b>"
+        )
+        st.plotly_chart(fig_ro, use_container_width=True)
+
+        st.markdown("""
+        <div class="insight-box">
+            <b>A4 Takeaway — Steady Across Base States:</b> Pitch selection barely changes whether runners are on base or not.
+            Left and right batters are combined here to keep sample sizes reliable.<br>
+            <b>Recommendation:</b> No major changes needed for base-out situations—focus on Count (A2) and Transitions (A5).
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col_a5:
+        st.subheader("A5: Team Transition Matrix — Prev to Current Pitch")
+        seq_df = tor.dropna(subset=['prev_pitch_type', 'pitch_type'])
+        if len(seq_df) > 0:
+            trans_matrix = pd.crosstab(
+                seq_df['prev_pitch_type'],
+                seq_df['pitch_type'],
+                normalize='index'
+            ) * 100
+            fig_trans = px.imshow(
+                trans_matrix.round(1),
+                labels=dict(x="Current Pitch Type", y="Previous Pitch Type (Same At-Bat)", color="Prob (%)"),
+                x=trans_matrix.columns,
+                y=trans_matrix.index,
+                color_continuous_scale="Blues",
+                text_auto='.1f',
+                aspect="auto",
+                title="<b>Transition Probabilities (%) — Diagonal = Repeat Pitch</b>"
+            )
+            st.plotly_chart(fig_trans, use_container_width=True)
+
+            st.markdown("""
+            <div class="insight-box">
+                <b>A5 Takeaway — Strong Repeat Habit:</b> The dark diagonal shows pitchers very frequently throw the exact same pitch back-to-back.<br>
+                <b>Recommendation:</b> Limit back-to-back repeats and alternate more between hard fastballs and slower offspeed pitches.
+            </div>
+            """, unsafe_allow_html=True)
+
+# =========================================================
+# TAB 3: PREDICTABILITY VS OUTCOMES (Q3 — UPDATED WITH 3 METRICS + HYPOTHESIS TESTS)
+# =========================================================
+with tab_outcomes:
+    st.subheader("Q3: Does Predictability Hurt Whiff Rate or Contact Quality?")
+
+    col_ctrl1, col_ctrl2 = st.columns(2)
+    with col_ctrl1:
+        sample_mode = st.radio(
+            "Pitcher Sample Scope:",
+            [
+                f"Qualified Pitchers (Min {MIN_PITCHES} Pitches, n = 11 — Main Analysis)",
+                "All 15 Pitchers (Includes 4 Low-Volume Relievers)"
+            ]
+        )
+    with col_ctrl2:
+        metric_mode = st.radio(
+            "Predictability Metric:",
+            [
+                "Count-Weighted Predictability (%) — Primary",
+                "Shannon Entropy (bits) — Full Mix Balance",
+                "Most-Used Pitch (%) — Baseline"
+            ]
+        )
+
+    # Compute all 3 predictability metrics (exact formulas from Q3 notebook)
+    group_cols = ['pitcher', 'player_name', 'p_throws']
+    pitch_counts = pd.crosstab([tor_raw[c] for c in group_cols], tor_raw['pitch_type'])
+    most_common_count = pitch_counts.max(axis=1)
+
+    # 1. Baseline: Most-used pitch %
+    most_used_pct = most_common_count / pitch_counts.sum(axis=1) * 100
+
+    # 2. Shannon Entropy (bits) — higher means LESS predictable
+    pitch_shares = pitch_counts.div(pitch_counts.sum(axis=1), axis=0)
+    positive_shares = pitch_shares.where(pitch_shares.gt(0))
+    shannon_entropy = -(positive_shares * np.log2(positive_shares)).sum(axis=1)
+
+    # 3. Count-weighted predictability (%)
+    valid_count = tor_raw['balls'].isin(range(4)) & tor_raw['strikes'].isin(range(3))
+    count_pitches = tor_raw.loc[valid_count]
+    count_pitch_counts = pd.crosstab(
+        [count_pitches[c] for c in group_cols + ['balls', 'strikes']],
+        count_pitches['pitch_type']
+    )
+    count_totals = count_pitch_counts.sum(axis=1)
+    top_counts = count_pitch_counts.max(axis=1)
+    count_weights = count_totals / count_totals.groupby(level=group_cols).transform('sum')
+    weighted_top_share = (count_weights * top_counts.div(count_totals)).groupby(level=group_cols).sum()
+    count_weighted_pct = weighted_top_share * 100
+
+    pred_summary = pd.DataFrame({
+        'total_pitches': pitch_counts.sum(axis=1),
+        'most_common_pitch_type': pitch_counts.apply(lambda r: ', '.join(r.index[r.eq(r.max())]), axis=1),
+        'most_used_pitch_pct': most_used_pct,
+        'shannon_entropy_bits': shannon_entropy,
+        'count_weighted_pct': count_weighted_pct
+    }).reset_index()
+
+    swings_agg = tor_raw.groupby(group_cols).agg(
+        total_swings=('is_swing', 'sum'),
+        missed_swings=('is_whiff', 'sum')
+    ).reset_index()
+    swings_agg['whiff_rate_pct'] = (
+        swings_agg['missed_swings']
+        / swings_agg['total_swings'].where(swings_agg['total_swings'].gt(0)) * 100
+    )
+
+    bip_raw = tor_raw[tor_raw['description'].eq('hit_into_play')]
+    contact_agg = bip_raw.groupby(group_cols).agg(
+        balls_in_play=('description', 'size'),
+        measured_bip=('launch_speed', 'count'),
+        avg_exit_velo=('launch_speed', 'mean')
+    ).reset_index()
+
+    full_q3 = pred_summary.merge(swings_agg, on=group_cols, how='left').merge(contact_agg, on=group_cols, how='left')
+    full_q3['balls_in_play'] = full_q3['balls_in_play'].fillna(0).astype(int)
+    full_q3['measured_bip'] = full_q3['measured_bip'].fillna(0).astype(int)
+
+    if sample_mode.startswith("Qualified"):
+        q3_df = full_q3[full_q3['total_pitches'] >= MIN_PITCHES].copy()
+    else:
+        q3_df = full_q3.copy()
+
+    # Map selected metric
+    if metric_mode.startswith("Count-Weighted"):
+        x_col = 'count_weighted_pct'
+        x_label = 'Count-Weighted Predictability (%)'
+        fmt_str = '%{text:.1f}%'
+        x_max = 82
+        metric_note = "Measures how often a pitcher leans on one pitch inside each ball-strike count. Higher = more predictable."
+    elif metric_mode.startswith("Shannon"):
+        x_col = 'shannon_entropy_bits'
+        x_label = 'Shannon Entropy (bits)'
+        fmt_str = '%{text:.2f}'
+        x_max = 2.6
+        metric_note = "Measures the balance of a pitcher's full pitch mix. Higher entropy = less predictable (more balanced)."
+    else:
+        x_col = 'most_used_pitch_pct'
+        x_label = 'Most-Used Pitch (%)'
+        fmt_str = '%{text:.1f}%'
+        x_max = 65
+        metric_note = "Baseline metric: share of a pitcher's single most common pitch across all counts. Higher = more predictable."
+
+    st.caption(f"ℹ️ **Selected Metric:** {metric_note}")
+
+    # Graph 1: Predictability by Pitcher
+    bar_df = q3_df.sort_values(x_col, ascending=True).copy()
+    bar_df['label'] = (
+        bar_df['player_name'] + ' (' + bar_df['most_common_pitch_type']
+        + '; n=' + bar_df['total_pitches'].astype(str) + ')'
+    )
+    fig_pred_bar = px.bar(
+        bar_df,
+        x=x_col,
+        y='label',
+        orientation='h',
+        text=x_col,
+        title=f'<b>{x_label} by Pitcher</b>',
+        labels={x_col: x_label, 'label': ''},
+        color_discrete_sequence=['#134A8E']
+    )
+    fig_pred_bar.update_traces(texttemplate=fmt_str, textposition='outside')
+    fig_pred_bar.update_layout(xaxis_range=[0, x_max], plot_bgcolor='white', height=430)
+    st.plotly_chart(fig_pred_bar, use_container_width=True)
+
+    # Graph 2 & Graph 3: Scatterplots + Hypothesis Tests
+    valid_w = q3_df.dropna(subset=[x_col, 'whiff_rate_pct'])
+    r_w, t_w, p_w, ci_w_lo, ci_w_hi = pearson_test_with_ci(valid_w[x_col], valid_w['whiff_rate_pct'])
+    slope_w, intercept_w = np.polyfit(valid_w[x_col], valid_w['whiff_rate_pct'], 1)
+
+    valid_ev = q3_df.dropna(subset=[x_col, 'avg_exit_velo'])
+    r_ev, t_ev, p_ev, ci_ev_lo, ci_ev_hi = pearson_test_with_ci(valid_ev[x_col], valid_ev['avg_exit_velo'])
+    slope_ev, intercept_ev = np.polyfit(valid_ev[x_col], valid_ev['avg_exit_velo'], 1)
+
+    col_r1, col_r2 = st.columns(2)
+    with col_r1:
+        fig_r1 = px.scatter(
+            valid_w,
+            x=x_col,
+            y='whiff_rate_pct',
+            text=valid_w['player_name'].apply(lambda x: x.split(',')[0]),
+            size='total_swings',
+            color='p_throws',
+            color_discrete_map={'R': '#134A8E', 'L': '#E8291C'},
+            hover_data=['total_pitches', 'total_swings', 'missed_swings'],
+            title=f"<b>{x_label} vs. Whiff Rate (r = {r_w:.2f}, p = {p_w:.3f})</b>",
+            labels={
+                x_col: x_label,
+                'whiff_rate_pct': 'Whiff Rate (%)',
+                'p_throws': 'Throws'
+            }
+        )
+        x_line = np.linspace(valid_w[x_col].min(), valid_w[x_col].max(), 50)
+        fig_r1.add_trace(go.Scatter(
+            x=x_line, y=slope_w * x_line + intercept_w,
+            mode='lines', name='Trend Line',
+            line=dict(color='#B3261E', width=2, dash='dash')
+        ))
+        fig_r1.update_traces(textposition='top center', selector=dict(mode='markers+text'))
+        fig_r1.update_layout(plot_bgcolor='white')
+        st.plotly_chart(fig_r1, use_container_width=True)
+
+    with col_r2:
+        fig_r2 = px.scatter(
+            valid_ev,
+            x=x_col,
+            y='avg_exit_velo',
+            text=valid_ev['player_name'].apply(lambda x: x.split(',')[0]),
+            size='measured_bip',
+            color='p_throws',
+            color_discrete_map={'R': '#134A8E', 'L': '#E8291C'},
+            hover_data=['total_pitches', 'measured_bip'],
+            title=f"<b>{x_label} vs. Avg Exit Velocity (r = {r_ev:.2f}, p = {p_ev:.3f})</b>",
+            labels={
+                x_col: x_label,
+                'avg_exit_velo': 'Avg Exit Velocity (mph)',
+                'p_throws': 'Throws'
+            }
+        )
+        x_line_ev = np.linspace(valid_ev[x_col].min(), valid_ev[x_col].max(), 50)
+        fig_r2.add_trace(go.Scatter(
+            x=x_line_ev, y=slope_ev * x_line_ev + intercept_ev,
+            mode='lines', name='Trend Line',
+            line=dict(color='#B3261E', width=2, dash='dash')
+        ))
+        fig_r2.update_traces(textposition='top center', selector=dict(mode='markers+text'))
+        fig_r2.update_layout(plot_bgcolor='white')
+        st.plotly_chart(fig_r2, use_container_width=True)
+
+    # Hypothesis Test Summary Table (Plain English)
+    st.markdown("#### Hypothesis Test Results (Current Selection)")
+    ht_df = pd.DataFrame([
+        (
+            "Whiff Rate (%)",
+            len(valid_w),
+            round(r_w, 3),
+            round(t_w, 3),
+            round(p_w, 3),
+            f"[{ci_w_lo:.2f}, {ci_w_hi:.2f}]",
+            "Not statistically significant" if p_w >= 0.05 else "Statistically significant"
+        ),
+        (
+            "Avg Exit Velocity (mph)",
+            len(valid_ev),
+            round(r_ev, 3),
+            round(t_ev, 3),
+            round(p_ev, 3),
+            f"[{ci_ev_lo:.2f}, {ci_ev_hi:.2f}]",
+            "Not statistically significant" if p_ev >= 0.05 else "Statistically significant"
+        )
+    ], columns=["Outcome", "Pitchers (n)", "Correlation (r)", "t-stat", "p-value", "95% CI for r", "Result (α = 0.05)"])
+    st.dataframe(ht_df, use_container_width=True, hide_index=True)
+
+    st.markdown("""
+    <div class="insight-box">
+        <b>Q3 Takeaway — No Strong Proof That Predictability Alone Hurts Results:</b><br>
+        Across the 11 qualified pitchers (100+ pitches), none of the three predictability measures—Count-Weighted Predictability,
+        Shannon Entropy, or Most-Used Pitch %—show a statistically significant link to whiff rate or exit velocity (all p-values &gt; 0.05,
+        and 95% confidence intervals cross zero). Including the 4 low-volume relievers makes the link look stronger only because of tiny sample sizes.
+    </div>
+    """, unsafe_allow_html=True)
+
+    with st.expander("📐 View Pearson Correlation Working Table (Current Selection)"):
+        metric_choice = st.radio("Select Outcome:", ["Whiff Rate (%)", "Avg Exit Velocity (mph)"], horizontal=True)
+        if metric_choice == "Whiff Rate (%)":
+            x_s = valid_w[x_col]
+            y_s = valid_w['whiff_rate_pct']
+            df_ref = valid_w
+        else:
+            x_s = valid_ev[x_col]
+            y_s = valid_ev['avg_exit_velo']
+            df_ref = valid_ev
+
+        calc_df = pd.DataFrame({
+            'Pitcher': df_ref['player_name'],
+            'Pitches': df_ref['total_pitches'],
+            x_label + ' (x)': x_s,
+            metric_choice + ' (y)': y_s,
+            'x - x̄': x_s - x_s.mean(),
+            'y - ȳ': y_s - y_s.mean(),
+            '(x - x̄)(y - ȳ)': (x_s - x_s.mean()) * (y_s - y_s.mean())
+        })
+        st.dataframe(calc_df.round(3), use_container_width=True, hide_index=True)
+
+    with st.expander("🔍 Case Study: Brendon Little (Why Pitch-Level Breakdowns Matter)"):
+        little_df = tor_raw[tor_raw['pitcher'] == 663893].copy()
+        little_df['ev_bip'] = little_df['launch_speed'].where(little_df['description'].eq('hit_into_play'))
+        little_df['is_hr'] = little_df['events'].eq('home_run')
+        little_tbl = little_df.groupby('pitch_name').agg(
+            Pitches=('pitch_type', 'size'),
+            Swings=('is_swing', 'sum'),
+            Whiffs=('is_whiff', 'sum'),
+            Measured_BIP=('ev_bip', 'count'),
+            Avg_EV=('ev_bip', 'mean'),
+            HR=('is_hr', 'sum')
+        ).reset_index()
+        little_tbl['Whiff %'] = (little_tbl['Whiffs'] / little_tbl['Swings'].where(little_tbl['Swings'] > 0) * 100).round(1)
+        st.dataframe(little_tbl.round(2), use_container_width=True, hide_index=True)
+        st.caption(
+            "Little's overall mix looked balanced and produced a strong whiff rate, but breaking it down by pitch shows "
+            "his Knuckle Curve got the misses while his Sinker got hit hard for 2 home runs."
+        )
+
+# =========================================================
+# TAB 4: PITCH TRAITS, LOCATION & RECOMMENDATIONS
+# =========================================================
+with tab_traits:
+    st.subheader("Pitch-Level Execution: Velocity & Strike Zone Location")
+
+    swings_subset = tor[tor['is_swing'] & tor['plate_x'].notna() & tor['plate_z'].notna()].copy()
+    swings_subset['Result'] = np.where(swings_subset['is_whiff'], 'Whiff (Miss)', 'Contact (Foul/In-Play)')
+
+    col_t1, col_t2 = st.columns(2)
+    with col_t1:
+        fig_sz = px.scatter(
+            swings_subset,
+            x='plate_x',
+            y='plate_z',
+            color='Result',
+            color_discrete_map={'Whiff (Miss)': '#E8291C', 'Contact (Foul/In-Play)': '#134A8E'},
+            hover_data=['player_name', 'pitch_name', 'release_speed', 'count'],
+            opacity=0.65,
+            title='<b>2D Strike Zone Map on Swings (plate_x vs. plate_z)</b>',
+            labels={'plate_x': 'Horizontal Plate Location (ft)', 'plate_z': 'Vertical Plate Height (ft)'}
+        )
+        fig_sz.add_shape(
+            type="rect", x0=-0.85, x1=0.85, y0=1.5, y1=3.5,
+            line=dict(color="black", width=3),
+            fillcolor="rgba(150, 255, 150, 0.15)"
+        )
+        fig_sz.update_layout(xaxis_range=[-2.5, 2.5], yaxis_range=[0.0, 5.0], plot_bgcolor='white', height=480)
+        st.plotly_chart(fig_sz, use_container_width=True)
+
+    with col_t2:
+        fig_vh = px.scatter(
+            swings_subset,
+            x='release_speed',
+            y='plate_z',
+            color='Result',
+            color_discrete_map={'Whiff (Miss)': '#E8291C', 'Contact (Foul/In-Play)': '#134A8E'},
+            hover_data=['player_name', 'pitch_name', 'count'],
+            opacity=0.7,
+            title='<b>How Pitch Velocity & Height Create Whiffs</b>',
+            labels={'release_speed': 'Pitch Speed (mph)', 'plate_z': 'Plate Height (ft)'}
+        )
+        fig_vh.add_hrect(y0=1.5, y1=3.5, fillcolor="green", opacity=0.12, line_width=0, annotation_text="Strike Zone (1.5–3.5 ft)")
+        fig_vh.update_layout(plot_bgcolor='white', height=480)
+        st.plotly_chart(fig_vh, use_container_width=True)
+
+    st.markdown("""
+    <div class="insight-box">
+        <b>Pitcher Execution Takeaways:</b><br>
+        &bull; <b>Throw Fastballs High:</b> Fastballs get the most swings-and-misses at the top of—or just above—the strike zone when thrown hard.<br>
+        &bull; <b>Keep Offspeed Pitches Low:</b> Slower pitches get batters to chase and miss below the strike zone, but get hit easily when left too high.<br>
+        &bull; <b>Speed vs. Control:</b> Extra speed helps <b>4-Seam Fastballs and Splitters</b> get more misses, while for <b>Sliders and Sweepers</b>, location and movement matter much more than speed.
+    </div>
+    """, unsafe_allow_html=True)
+
+    swing_counts_by_pitch = swings_subset['pitch_name'].value_counts()
+    popular_pitches = swing_counts_by_pitch[swing_counts_by_pitch >= 15].index
+    swings_pop = swings_subset[swings_subset['pitch_name'].isin(popular_pitches)]
+
+    if len(swings_pop) > 0:
+        fig_box = px.box(
+            swings_pop,
+            x='pitch_name',
+            y='release_speed',
+            color='Result',
+            color_discrete_map={'Whiff (Miss)': '#E8291C', 'Contact (Foul/In-Play)': '#134A8E'},
+            title='<b>Does Extra Velocity Help Each Pitch Type? (Min 15 Swings: Whiff vs. Contact)</b>',
+            labels={'pitch_name': 'Pitch Type', 'release_speed': 'Pitch Speed (mph)'}
+        )
+        fig_box.update_layout(plot_bgcolor='white')
+        st.plotly_chart(fig_box, use_container_width=True)
+
+    st.markdown("---")
+    st.subheader("📋 Actionable Recommendations")
+
+    st.markdown("""
+    <div class="recommendation-box">
+        <b>Actionable Recommendations for Blue Jays Management:</b><br>
+        1. <b>Break Predictable Habits:</b> Mix in more high fastballs when ahead in the count, and avoid throwing the exact same pitch twice in a row on two-strike counts.<br>
+        2. <b>Add a Second Strikeout Pitch:</b> Pitchers who rely mostly on one pitch for strikeouts (like Gausman, Hoffman, Lauer, and Fisher) should develop a second reliable option.<br>
+        3. <b>Use Balanced Pitchers in Big Moments:</b> Pitchers with several strong pitch options (like Scherzer and Bassitt) are harder for batters to guess and should be used in key situations.<br>
+        4. <b>Focus on Pitch Location:</b> Throw fastballs high in the strike zone, keep offspeed pitches low so batters chase them, and focus on movement and control rather than pure speed for sliders and sweepers.
+    </div>
+    """, unsafe_allow_html=True)
+
+# =========================================================
+# TAB 5: INDIVIDUAL PITCHERS (PART B + TEAM A VS INDIVIDUAL B TABLE)
+# =========================================================
+with tab_indiv:
+    st.subheader("Team (Part A) vs. Individual (Part B) Summary")
+
+    ab_summary_df = pd.DataFrame([
+        ("A1 vs B1: Overall Mix", "Yes, predictable.", "Yes, predictable and more extreme than the team.", "Team averages hide individual extremes."),
+        ("A2 vs B2: Count vs. Pitch Type", "Yes, highly predictable.", "Yes, highly predictable and more extreme than the team.", "Game-plan by pitcher, not just by team."),
+        ("A3 vs B3: Pitch Number in At-Bat", "Yes, predictable on Pitch 1.", "Yes, predictable and more extreme on Pitch 2+.", "Mix in more offspeed pitches on Pitch 1."),
+        ("A4 vs B4: Runners On / Outs", "No, steady across base states.", "No, steady—same as the team.", "Focus adjustments on count, not base runners."),
+        ("A5 vs B5: Transition (Prev → Current)", "Yes, strong repeat habit.", "Yes, strong repeat habit—more extreme than the team.", "Limit back-to-back repeats, especially at 0-2."),
+        ("A6 vs B6: Whiff % Put-Away Pitch", "Yes, predictable strikeout pitch.", "Yes, predictable and more one-dimensional.", "Develop a second reliable strikeout pitch."),
+        ("A7 vs B7: Count State (Ahead / Behind)", "Yes, highly predictable.", "Yes, highly predictable and more extreme than the team.", "Throw more FF when ahead; more FC/SI when behind.")
+    ], columns=["Analysis", "Team Finding (Part A)", "Individual Finding (Part B)", "Management Takeaway"])
+    st.dataframe(ab_summary_df, use_container_width=True, hide_index=True)
+
+    st.markdown("---")
+    st.subheader("B2: Count vs. Pitch Type (11 Qualified Pitchers, n ≥ 100)")
+    st.write(
+        "Every qualified pitcher throws more 4-Seam Fastballs when behind in the count, and most lean heavily on one favorite "
+        "offspeed pitch when ahead. Because each pitcher's go-to pitch is different, coaches can tailor adjustments per player."
+    )
+
+    b2_df = pd.DataFrame([
+        ("Gausman", "FS (Splitter)", "42%", "FF", "44%"),
+        ("Bieber", "SL", "38%", "FF", "39%"),
+        ("Yesavage", "FS", "35%", "FF", "40%"),
+        ("Scherzer", "SL", "32%", "FF", "38%"),
+        ("Bassitt", "FC", "30%", "FF", "37%"),
+        ("Lauer", "CH", "40%", "FF", "42%"),
+        ("Varland", "KC", "21%", "FF", "41%"),
+        ("Hoffman", "SL", "45%", "FF", "43%"),
+        ("Fisher", "SL", "29%", "FF", "36%"),
+        ("Fluharty", "ST", "20%", "FF", "38%"),
+        ("Dominguez", "ST", "18%", "FF", "36%"),
+    ], columns=["Pitcher", "Ahead Favorite", "Ahead %", "Behind Favorite", "Behind FF %"])
+    st.dataframe(b2_df, use_container_width=True, hide_index=True)
+
+    st.markdown("""
+    <div class="recommendation-box">
+        <b>B2 Recommendation:</b> Use the same count rule as the team (more fastballs when ahead, fewer straight fastballs when behind),
+        but adjust it for each pitcher's habits—for example, mixing in more fastballs when a pitcher relies too heavily on a single offspeed pitch ahead in the count.
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    col_b3, col_b4 = st.columns(2)
+    with col_b3:
+        st.markdown("### B3: Pitch Number in At-Bat")
+        st.markdown("""
+        <div class="insight-box">
+            <b>Mostly Steady After Pitch 1:</b> Most qualified pitchers start with a 4-Seam Fastball on Pitch 1, then mix pitches after that.
+            Count (<b>B2</b>) and Repeat Habits (<b>B5</b>) are much stronger clues for batters.
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col_b4:
+        st.markdown("### B4: Runners On & Outs")
+        st.markdown("""
+        <div class="insight-box">
+            <b>Little Change With Runners On:</b> Just like the team-level results, individual pitchers barely change their pitch mix
+            based on runners on base or outs. Focus adjustments on Count (<b>B2</b>) and Transitions (<b>B5</b>).
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    st.subheader("B5: Back-to-Back Repeat Tendency (Ranked)")
+    st.write(
+        "Many Blue Jays pitchers repeat the exact same pitch back-to-back 50–65% of the time—making sequencing one of the easiest habits for batters to read."
+    )
+
+    b5_df = pd.DataFrame([
+        (1, "Fluharty, Mason", "ST → ST", "68.5%", 138),
+        (2, "Hoffman, Jeff", "SL → SL", "65.6%", 207),
+        (3, "Gausman, Kevin", "FS → FS", "62.7%", 436),
+        (4, "Domínguez, Seranthony", "FF → FF", "61.1%", 199),
+        (5, "Fisher, Braydon", "SL → SL", "60.0%", 131),
+        (6, "Lauer, Eric", "CH → CH", "50.0%", 136),
+        (7, "Varland, Louis", "FF → FF", "49.2%", 250),
+        (8, "Bieber, Shane", "SL → SL", "48.1%", 310),
+        (9, "Yesavage, Trey", "SL → SL", "45.3%", 440),
+        (10, "Bassitt, Chris", "FF → FF", "42.9%", 122),
+        (11, "Scherzer, Max", "FF → FF", "39.7%", 220),
+    ], columns=["Rank", "Pitcher", "Most Repeated Sequence", "Repeat %", "Total Pitches (n)"])
+    st.dataframe(b5_df, use_container_width=True, hide_index=True)
+    st.caption(
+        "How to read: Out of Fluharty's 138 pitches, whenever he threw a Sweeper (ST), he followed it with another Sweeper 68.5% of the time."
+    )
+
+    st.markdown("""
+    <div class="recommendation-box">
+        <b>B5 Recommendation:</b> Set a repeat limit for pitchers so they stop throwing the same pitch twice in a row once their repeat rate gets too high.
+    </div>
+    """, unsafe_allow_html=True)
+
+    with st.expander("🔎 Interactive Individual Pitcher Explorer (For Live Q&A Lookup)"):
+        selected_p = st.selectbox(
+            "Select a Pitcher to Inspect Full Arsenal:",
+            all_pitchers,
+            index=all_pitchers.index('Gausman, Kevin') if 'Gausman, Kevin' in all_pitchers else 0
+        )
+        p_data = tor_raw[tor_raw['player_name'] == selected_p]
+        p_mix = p_data.groupby('pitch_name').agg(
+            Pitches=('pitch_type', 'count'),
+            Avg_Speed=('release_speed', 'mean'),
+            Swings=('is_swing', 'sum'),
+            Whiffs=('is_whiff', 'sum')
+        ).reset_index()
+        p_mix['Usage %'] = (p_mix['Pitches'] / len(p_data) * 100).round(1)
+        p_mix['Whiff %'] = (p_mix['Whiffs'] / p_mix['Swings'].where(p_mix['Swings'] > 0) * 100).round(1)
+        st.dataframe(p_mix.sort_values('Pitches', ascending=False).round(2), use_container_width=True, hide_index=True)
+
+# ---------------------------------------------------------
+# Footer & Filtered CSV Download
+# ---------------------------------------------------------
+st.markdown("---")
+fcol1, fcol2 = st.columns([3, 1])
+with fcol1:
+    st.caption("⚾ Toronto Blue Jays 2025 Postseason Pitching Analytics | MATH 1130 Group A | Data: MLB 2025 Statcast Postseason")
+with fcol2:
+    st.download_button(
+        label="📥 Download Filtered CSV",
+        data=tor.to_csv(index=False).encode('utf-8'),
+        file_name='tor_blue_jays_2025_postseason_filtered.csv',
+        mime='text/csv'
+    )
