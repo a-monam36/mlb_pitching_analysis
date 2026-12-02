@@ -353,188 +353,168 @@ with tab_overview:
         st.dataframe(glossary_terms, use_container_width=True, hide_index=True)
 
 # =========================================================
-# TAB 2: TEAM PREDICTABILITY & SEQUENCING (PART A)
-# =========================================================
-# =========================================================
 # TAB 2: TEAM PITCHING HABITS
 # =========================================================
 with tab_pred:
-    # --- 1. Count & Stance ---
-    st.subheader("1. Pitch Selection by Ball-Strike Count & Batter Stance")
+    pitch_order = ['FF', 'SL', 'FS', 'CH', 'CU', 'FC', 'KC', 'SI', 'ST']
+
+    def build_handedness_heatmap(df_sub, row_col, row_order=None, zmax=50, colorbar_title="Prob (%)"):
+        """Return a Plotly heatmap with (n=...) on each y-axis label and fixed pitch column order."""
+        counts = pd.crosstab(df_sub[row_col], df_sub['pitch_type'])
+        if row_order is not None:
+            counts = counts.reindex([r for r in row_order if r in counts.index])
+        counts = counts.reindex(columns=[p for p in pitch_order if p in counts.columns], fill_value=0)
+        row_totals = counts.sum(axis=1)
+        pct = counts.div(row_totals, axis=0) * 100
+        y_labels = [f"{idx} (n={int(row_totals.loc[idx])})" for idx in pct.index]
+
+        fig = px.imshow(
+            pct.round(1).values,
+            labels=dict(x="Pitch Type", y=row_col, color=colorbar_title),
+            x=list(pct.columns),
+            y=y_labels,
+            color_continuous_scale="YlGnBu",
+            zmin=0, zmax=zmax,
+            text_auto='.1f',
+            aspect="auto"
+        )
+        fig.update_layout(plot_bgcolor='white', height=480)
+        return fig
+
+    n_lhb = int((tor['stand'] == 'L').sum())
+    n_rhb = int((tor['stand'] == 'R').sum())
+
+    # --- 1. Pitch Type vs. Count by Batter Handedness ---
+    st.subheader("1. Pitch Type vs. Count by Batter Handedness")
 
     exclude_30 = st.checkbox(
         "Exclude small-sample 3-0 count (only 32 pitches total: 18 vs. LHB, 14 vs. RHB)",
-        value=True
+        value=False
     )
 
     clean_tor = tor.dropna(subset=['count', 'stand', 'pitch_type']).copy()
     if exclude_30:
         clean_tor = clean_tor[clean_tor['count'] != '3-0']
 
-    prob_crosstab = pd.crosstab(
-        [clean_tor['count'], clean_tor['stand']],
-        clean_tor['pitch_type'],
-        normalize='index'
-    ) * 100
+    count_order = ['0-0', '0-1', '0-2', '1-0', '1-1', '1-2', '2-0', '2-1', '2-2', '3-0', '3-1', '3-2']
 
     col_p1, col_p2 = st.columns(2)
     with col_p1:
-        st.markdown("##### vs. Left-Handed Batters (LHB)")
-        if 'L' in prob_crosstab.index.get_level_values('stand'):
-            df_left = prob_crosstab.xs('L', level='stand')
-            fig_hm_left = px.imshow(
-                df_left.round(1),
-                labels=dict(x="Pitch Type", y="Count (Balls-Strikes)", color="Prob (%)"),
-                x=df_left.columns,
-                y=df_left.index,
-                color_continuous_scale="YlGnBu",
-                zmin=0, zmax=60,
-                text_auto='.1f',
-                aspect="auto",
-                title="<b>P(Pitch | Count, LHB) %</b>"
-            )
-            fig_hm_left.update_layout(coloraxis_showscale=False)
-            st.plotly_chart(fig_hm_left, use_container_width=True)
+        df_l = clean_tor[clean_tor['stand'] == 'L']
+        st.markdown(f"##### Left-Handed Batters (LHB) — n={len(df_l)} pitches")
+        fig_hm_left = build_handedness_heatmap(df_l, 'count', row_order=count_order, zmax=60, colorbar_title="% in count")
+        fig_hm_left.update_yaxes(title_text="Count (Balls-Strikes)")
+        st.plotly_chart(fig_hm_left, use_container_width=True)
 
     with col_p2:
-        st.markdown("##### vs. Right-Handed Batters (RHB)")
-        if 'R' in prob_crosstab.index.get_level_values('stand'):
-            df_right = prob_crosstab.xs('R', level='stand')
-            fig_hm_right = px.imshow(
-                df_right.round(1),
-                labels=dict(x="Pitch Type", y="Count (Balls-Strikes)", color="Prob (%)"),
-                x=df_right.columns,
-                y=df_right.index,
-                color_continuous_scale="YlGnBu",
-                zmin=0, zmax=60,
-                text_auto='.1f',
-                aspect="auto",
-                title="<b>P(Pitch | Count, RHB) %</b>"
-            )
-            st.plotly_chart(fig_hm_right, use_container_width=True)
+        df_r = clean_tor[clean_tor['stand'] == 'R']
+        st.markdown(f"##### Right-Handed Batters (RHB) — n={len(df_r)} pitches")
+        fig_hm_right = build_handedness_heatmap(df_r, 'count', row_order=count_order, zmax=60, colorbar_title="% in count")
+        fig_hm_right.update_yaxes(title_text="Count (Balls-Strikes)")
+        st.plotly_chart(fig_hm_right, use_container_width=True)
 
     st.markdown("""
     <div class="insight-box">
         <b>Takeaway — Very Predictable by Count:</b> Blue Jays pitchers throw many more 4-Seam Fastballs when behind in the count,
-        and switch to Splitters (vs. lefties) and Sliders (vs. righties) when ahead. The 3-0 count is excluded because it has too few pitches.<br>
+        and switch to Splitters (vs. lefties) and Sliders (vs. righties) when ahead. Notice the tiny sample size on 3-0 (n=18 LHB, n=14 RHB).<br>
         <b>Recommendation:</b> Throw more fastballs when ahead in the count, and mix in more Cutters (FC) and Sinkers (SI) instead of straight fastballs when behind.
     </div>
     """, unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # --- 2. Pitch Number & Stance ---
-    st.subheader("2. Pitch Selection by Pitch Number in At-Bat")
+    # --- 2. Pitch Type vs. Pitch Number in At-Bat ---
+    st.subheader("2. Pitch Type vs. Pitch Number in At-Bat by Batter Handedness")
     pn_tor = tor.dropna(subset=['pitch_number', 'stand', 'pitch_type']).copy()
     pn_tor = pn_tor[pn_tor['pitch_number'] <= 10]
-    pn_crosstab = pd.crosstab(
-        [pn_tor['pitch_number'], pn_tor['stand']],
-        pn_tor['pitch_type'],
-        normalize='index'
-    ) * 100
+    pn_order = list(range(1, 11))
 
     col_a3_1, col_a3_2 = st.columns(2)
     with col_a3_1:
-        st.markdown("##### vs. Left-Handed Batters (LHB)")
-        if 'L' in pn_crosstab.index.get_level_values('stand'):
-            df_pn_left = pn_crosstab.xs('L', level='stand')
-            fig_pn_left = px.imshow(
-                df_pn_left.round(1),
-                labels=dict(x="Pitch Type", y="Pitch Number in At-Bat", color="Prob (%)"),
-                x=df_pn_left.columns,
-                y=df_pn_left.index.astype(str),
-                color_continuous_scale="YlGnBu",
-                zmin=0, zmax=50,
-                text_auto='.1f',
-                aspect="auto",
-                title="<b>P(Pitch | Pitch Number, LHB) %</b>"
-            )
-            fig_pn_left.update_layout(coloraxis_showscale=False)
-            st.plotly_chart(fig_pn_left, use_container_width=True)
+        df_pn_l = pn_tor[pn_tor['stand'] == 'L']
+        st.markdown(f"##### vs. Left-Handed Batters (LHB) — n={n_lhb} pitches")
+        fig_pn_left = build_handedness_heatmap(df_pn_l, 'pitch_number', row_order=pn_order, zmax=50, colorbar_title="P(Pitch | #) %")
+        fig_pn_left.update_yaxes(title_text="Pitch Number in At-Bat")
+        st.plotly_chart(fig_pn_left, use_container_width=True)
 
     with col_a3_2:
-        st.markdown("##### vs. Right-Handed Batters (RHB)")
-        if 'R' in pn_crosstab.index.get_level_values('stand'):
-            df_pn_right = pn_crosstab.xs('R', level='stand')
-            fig_pn_right = px.imshow(
-                df_pn_right.round(1),
-                labels=dict(x="Pitch Type", y="Pitch Number in At-Bat", color="Prob (%)"),
-                x=df_pn_right.columns,
-                y=df_pn_right.index.astype(str),
-                color_continuous_scale="YlGnBu",
-                zmin=0, zmax=50,
-                text_auto='.1f',
-                aspect="auto",
-                title="<b>P(Pitch | Pitch Number, RHB) %</b>"
-            )
-            st.plotly_chart(fig_pn_right, use_container_width=True)
+        df_pn_r = pn_tor[pn_tor['stand'] == 'R']
+        st.markdown(f"##### vs. Right-Handed Batters (RHB) — n={n_rhb} pitches")
+        fig_pn_right = build_handedness_heatmap(df_pn_r, 'pitch_number', row_order=pn_order, zmax=50, colorbar_title="P(Pitch | #) %")
+        fig_pn_right.update_yaxes(title_text="Pitch Number in At-Bat")
+        st.plotly_chart(fig_pn_right, use_container_width=True)
 
     st.markdown("""
     <div class="insight-box">
         <b>Takeaway — Count Matters More Than Pitch Number:</b> Pitchers often start Pitch 1 with a 4-Seam Fastball,
-        but after that, pitch number shows much smaller shifts than the ball-strike count.<br>
+        but after that, pitch number shows much smaller shifts than the ball-strike count (and Pitches 8–10 have very small sample sizes).<br>
         <b>Recommendation:</b> Focus strategy on the ball-strike count and back-to-back repeats rather than pitch number.
     </div>
     """, unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # --- 3. Runners On & Outs + 4. Back-to-Back Repeats ---
-    col_a4, col_a5 = st.columns(2)
+    # --- 3. Runners On Base & Outs (Split by Batter Handedness) ---
+    st.subheader("3. Pitch Mix by Runners On & Outs (%) Split by Batter Handedness")
+    ro_order = ['False-0', 'False-1', 'False-2', 'True-0', 'True-1', 'True-2']
 
-    with col_a4:
-        st.subheader("3. Runners On Base & Outs")
-        ro_order = ['False-0', 'False-1', 'False-2', 'True-0', 'True-1', 'True-2']
-        ro_matrix = pd.crosstab(tor['runners_outs'], tor['pitch_type'], normalize='index') * 100
-        ro_matrix = ro_matrix.reindex([s for s in ro_order if s in ro_matrix.index])
+    col_a4_1, col_a4_2 = st.columns(2)
+    with col_a4_1:
+        df_ro_l = tor[tor['stand'] == 'L']
+        st.markdown(f"##### vs. Left-Handed Batters (LHB) — n={n_lhb} pitches")
+        fig_ro_left = build_handedness_heatmap(df_ro_l, 'runners_outs', row_order=ro_order, zmax=50, colorbar_title="Prob (%)")
+        fig_ro_left.update_yaxes(title_text="Runners On - Outs")
+        st.plotly_chart(fig_ro_left, use_container_width=True)
 
-        fig_ro = px.imshow(
-            ro_matrix.round(1),
-            labels=dict(x="Pitch Type", y="Runners On - Outs", color="Prob (%)"),
-            x=ro_matrix.columns,
-            y=ro_matrix.index,
-            color_continuous_scale="YlGnBu",
+    with col_a4_2:
+        df_ro_r = tor[tor['stand'] == 'R']
+        st.markdown(f"##### vs. Right-Handed Batters (RHB) — n={n_rhb} pitches")
+        fig_ro_right = build_handedness_heatmap(df_ro_r, 'runners_outs', row_order=ro_order, zmax=50, colorbar_title="Prob (%)")
+        fig_ro_right.update_yaxes(title_text="Runners On - Outs")
+        st.plotly_chart(fig_ro_right, use_container_width=True)
+
+    st.markdown("""
+    <div class="insight-box">
+        <b>Takeaway — Steady With Runners On:</b> Even when split by batter handedness, pitch selection stays fairly steady across base-out states.<br>
+        <b>Recommendation:</b> No major changes needed here—focus on ball-strike counts and back-to-back repeats instead.
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    # --- 4. Back-to-Back Pitch Repeats ---
+    st.subheader("4. Back-to-Back Pitch Repeats (Previous Pitch → Current Pitch)")
+    seq_df = tor.dropna(subset=['prev_pitch_type', 'pitch_type'])
+    if len(seq_df) > 0:
+        trans_matrix = pd.crosstab(
+            seq_df['prev_pitch_type'],
+            seq_df['pitch_type'],
+            normalize='index'
+        ) * 100
+        trans_matrix = trans_matrix.reindex(
+            index=[p for p in pitch_order if p in trans_matrix.index],
+            columns=[p for p in pitch_order if p in trans_matrix.columns],
+            fill_value=0
+        )
+        fig_trans = px.imshow(
+            trans_matrix.round(1),
+            labels=dict(x="Current Pitch Type", y="Previous Pitch Type (Same At-Bat)", color="Prob (%)"),
+            x=trans_matrix.columns,
+            y=trans_matrix.index,
+            color_continuous_scale="Blues",
             text_auto='.1f',
             aspect="auto",
-            title="<b>Pitch Mix by Runners On & Outs (%)</b>"
+            title="<b>Previous Pitch → Current Pitch (%) — Diagonal = Repeat</b>"
         )
-        st.plotly_chart(fig_ro, use_container_width=True)
+        fig_trans.update_layout(plot_bgcolor='white', height=480)
+        st.plotly_chart(fig_trans, use_container_width=True)
 
         st.markdown("""
         <div class="insight-box">
-            <b>Takeaway — Steady With Runners On:</b> Pitch selection barely changes whether runners are on base or not.<br>
-            <b>Recommendation:</b> No major changes needed here—focus on ball-strike counts and back-to-back repeats instead.
+            <b>Takeaway — Strong Repeat Habit:</b> The dark diagonal shows pitchers very often throw the exact same pitch twice in a row.<br>
+            <b>Recommendation:</b> Limit back-to-back repeats and alternate more between fastballs and slower offspeed pitches.
         </div>
         """, unsafe_allow_html=True)
-
-    with col_a5:
-        st.subheader("4. Back-to-Back Pitch Repeats")
-        seq_df = tor.dropna(subset=['prev_pitch_type', 'pitch_type'])
-        if len(seq_df) > 0:
-            trans_matrix = pd.crosstab(
-                seq_df['prev_pitch_type'],
-                seq_df['pitch_type'],
-                normalize='index'
-            ) * 100
-            fig_trans = px.imshow(
-                trans_matrix.round(1),
-                labels=dict(x="Current Pitch Type", y="Previous Pitch Type (Same At-Bat)", color="Prob (%)"),
-                x=trans_matrix.columns,
-                y=trans_matrix.index,
-                color_continuous_scale="Blues",
-                text_auto='.1f',
-                aspect="auto",
-                title="<b>Previous Pitch → Current Pitch (%) — Diagonal = Repeat</b>"
-            )
-            st.plotly_chart(fig_trans, use_container_width=True)
-
-            st.markdown("""
-            <div class="insight-box">
-                <b>Takeaway — Strong Repeat Habit:</b> The dark diagonal shows pitchers very often throw the exact same pitch twice in a row.<br>
-                <b>Recommendation:</b> Limit back-to-back repeats and alternate more between fastballs and slower offspeed pitches.
-            </div>
-            """, unsafe_allow_html=True)
-
 # =========================================================
 # TAB 3: PREDICTABILITY VS OUTCOMES (Q3 — UPDATED WITH 3 METRICS + HYPOTHESIS TESTS)
 # =========================================================
