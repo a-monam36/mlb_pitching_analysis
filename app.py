@@ -856,10 +856,9 @@ with tab_traits:
     st.markdown("""
     <div class="recommendation-box">
         <b>Actionable Recommendations for Blue Jays Management:</b><br>
-        1. <b>Break Predictable Habits:</b> Mix in more high fastballs when ahead in the count, and avoid throwing the exact same pitch twice in a row on two-strike counts.<br>
-        2. <b>Add a Second Strikeout Pitch:</b> Pitchers who rely mostly on one pitch for strikeouts (like Gausman, Hoffman, Lauer, and Fisher) should develop a second reliable option.<br>
-        3. <b>Use Balanced Pitchers in Big Moments:</b> Pitchers with several strong pitch options (like Scherzer and Bassitt) are harder for batters to guess and should be used in key situations.<br>
-        4. <b>Focus on Pitch Location:</b> Throw fastballs high in the strike zone, keep offspeed pitches low so batters chase them, and focus on movement and control rather than pure speed for sliders and sweepers.
+        1. <b>Prioritize Pitch Location Over Pure Speed:</b> Focus on elevating fastballs and burying offspeed pitches below the zone—location clearly separated whiffs from contact, whereas extra velocity alone did not.<br>
+        2. <b>Don't Force Mix Changes Just to Be Unpredictable:</b> Across our 11 main pitchers, overall predictability did not significantly hurt whiff rate or exit velocity, so pitchers should keep leaning on their best pitches when they can locate them.<br>
+        3. <b>Audit Performance Pitch-by-Pitch:</b> Overall pitcher averages can hide a single weak pitch (like Brendon Little's Sinker vs. his Knuckle Curve). Coaching adjustments should target specific pitches that get hit hard.<br>
     </div>
     """, unsafe_allow_html=True)
 
